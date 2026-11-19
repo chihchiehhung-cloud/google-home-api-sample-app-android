@@ -59,6 +59,7 @@ import com.google.home.matter.standard.MediaInput
 import com.google.home.matter.standard.MediaPlayback
 import com.google.home.matter.standard.OccupancySensing
 import com.google.home.matter.standard.OccupancySensorDevice
+import com.google.home.matter.standard.OnOff
 import com.google.home.matter.standard.OnOffLightDevice
 import com.google.home.matter.standard.OnOffLightSwitchDevice
 import com.google.home.matter.standard.OnOffPluginUnitDevice
@@ -150,6 +151,7 @@ object HomeModule {
       MediaInput,
       MediaPlayback,
       OccupancySensing,
+      OnOff,
       PushAvStreamTransport,
       RecordingMode,
       TemperatureControl,

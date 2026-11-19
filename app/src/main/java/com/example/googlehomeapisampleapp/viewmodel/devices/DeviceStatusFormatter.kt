@@ -34,6 +34,8 @@ import com.google.home.matter.standard.ExtendedColorLightDevice
 import com.google.home.matter.standard.FanControl
 import com.google.home.matter.standard.FanDevice
 import com.google.home.matter.standard.GenericSwitchDevice
+import com.google.home.matter.standard.LaundryWasherDevice
+import com.google.home.matter.standard.LaundryWasherMode
 import com.google.home.matter.standard.LevelControl
 import com.google.home.matter.standard.MediaPlayback
 import com.google.home.matter.standard.OccupancySensing
@@ -43,8 +45,11 @@ import com.google.home.matter.standard.OnOffLightDevice
 import com.google.home.matter.standard.OnOffLightSwitchDevice
 import com.google.home.matter.standard.OnOffPluginUnitDevice
 import com.google.home.matter.standard.OnOffSensorDevice
+import com.google.home.matter.standard.OperationalState
+import com.google.home.matter.standard.OperationalStateTrait
 import com.google.home.matter.standard.RoomAirConditionerDevice
 import com.google.home.matter.standard.SpeakerDevice
+import com.google.home.matter.standard.TemperatureControl
 import com.google.home.matter.standard.TemperatureMeasurement
 import com.google.home.matter.standard.TemperatureSensorDevice
 import com.google.home.matter.standard.Thermostat
@@ -63,6 +68,7 @@ object DeviceStatusFormatter {
       ExtendedColorLightDevice to OnOff,
       FanDevice to FanControl,
       GenericSwitchDevice to OnOff,
+      LaundryWasherDevice to OperationalState,
       OccupancySensorDevice to OccupancySensing,
       OnOffLightDevice to OnOff,
       OnOffLightSwitchDevice to OnOff,
@@ -84,6 +90,7 @@ object DeviceStatusFormatter {
       ExtendedColorLightDevice to "Light",
       FanDevice to "Fan",
       GenericSwitchDevice to "Switch",
+      LaundryWasherDevice to "Washer",
       OccupancySensorDevice to "Sensor",
       OnOffLightDevice to "Light",
       OnOffLightSwitchDevice to "Switch",
@@ -145,6 +152,16 @@ object DeviceStatusFormatter {
 
       if (onOffTrait?.onOff == false) return "Off"
       if (thermostatTrait != null) return getTraitStatus(thermostatTrait, type)
+      if (onOffTrait != null) return getTraitStatus(onOffTrait, type)
+      return "Unknown"
+    }
+
+    if (type.factory == LaundryWasherDevice) {
+      val onOffTrait = traits.filterIsInstance<OnOff>().firstOrNull()
+      val operationalStateTrait = traits.filterIsInstance<OperationalState>().firstOrNull()
+
+      if (onOffTrait?.onOff == false) return "Off"
+      if (operationalStateTrait != null) return getTraitStatus(operationalStateTrait, type)
       if (onOffTrait != null) return getTraitStatus(onOffTrait, type)
       return "Unknown"
     }
@@ -221,6 +238,38 @@ object DeviceStatusFormatter {
           if (trait.onOff == true) "On" else "Off"
         }
 
+        is OperationalState -> {
+          val stateLabel = formatOperationalState(trait.operationalState)
+          val phaseIndex = trait.currentPhase?.toInt()
+          val phaseName =
+            if (phaseIndex != null) trait.phaseList?.getOrNull(phaseIndex) else null
+          if (
+            trait.operationalState == OperationalStateTrait.OperationalStateEnum.Running &&
+              !phaseName.isNullOrBlank()
+          ) {
+            "$stateLabel · $phaseName"
+          } else {
+            stateLabel
+          }
+        }
+
+        is LaundryWasherMode -> {
+          val current = trait.currentMode
+          trait.supportedModes?.firstOrNull { it.mode == current }?.label ?: "Unknown"
+        }
+
+        is TemperatureControl -> {
+          val levelIdx = trait.selectedTemperatureLevel?.toInt()
+          val levelLabel =
+            if (levelIdx != null) trait.supportedTemperatureLevels?.getOrNull(levelIdx) else null
+          val setpoint = trait.temperatureSetpoint
+          when {
+            !levelLabel.isNullOrBlank() -> levelLabel
+            setpoint != null -> "%.1f°C".format(setpoint / 100.0)
+            else -> "Unknown"
+          }
+        }
+
         is TemperatureMeasurement -> {
           val measuredValue = trait.measuredValue
           if (measuredValue != null) {
@@ -280,6 +329,17 @@ object DeviceStatusFormatter {
         else -> "Unknown"
       }
     return status
+  }
+
+  /** Formats an [OperationalStateTrait.OperationalStateEnum] into a user-readable label. */
+  fun formatOperationalState(state: OperationalStateTrait.OperationalStateEnum?): String {
+    return when (state) {
+      OperationalStateTrait.OperationalStateEnum.Stopped -> "Stopped"
+      OperationalStateTrait.OperationalStateEnum.Running -> "Running"
+      OperationalStateTrait.OperationalStateEnum.Paused -> "Paused"
+      OperationalStateTrait.OperationalStateEnum.Error -> "Error"
+      else -> "Unknown"
+    }
   }
 
   /** Formats a [ThermostatTrait.SystemModeEnum] into a user-readable label. */

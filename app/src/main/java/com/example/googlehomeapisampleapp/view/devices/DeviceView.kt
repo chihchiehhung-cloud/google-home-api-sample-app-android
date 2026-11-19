@@ -41,11 +41,13 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -97,13 +99,19 @@ import com.google.home.matter.standard.DoorLock
 import com.google.home.matter.standard.DoorLockTrait
 import com.google.home.matter.standard.FanControl
 import com.google.home.matter.standard.FanControlTrait
+import com.google.home.matter.standard.LaundryWasherControls
+import com.google.home.matter.standard.LaundryWasherControlsTrait
+import com.google.home.matter.standard.LaundryWasherMode
 import com.google.home.matter.standard.LevelControl
 import com.google.home.matter.standard.LevelControlTrait
 import com.google.home.matter.standard.MediaPlayback
 import com.google.home.matter.standard.MediaPlaybackTrait
 import com.google.home.matter.standard.OccupancySensing
 import com.google.home.matter.standard.OnOff
+import com.google.home.matter.standard.OperationalState
+import com.google.home.matter.standard.OperationalStateTrait
 import com.google.home.matter.standard.SpeakerDevice
+import com.google.home.matter.standard.TemperatureControl
 import com.google.home.matter.standard.TemperatureMeasurement
 import com.google.home.matter.standard.Thermostat
 import com.google.home.matter.standard.ThermostatTrait
@@ -670,7 +678,409 @@ fun ControlListItem(trait: Trait, type: DeviceType) {
         ThermostatControlComponent(trait = trait, isConnected = isConnected)
       }
 
+      is OperationalState -> {
+        OperationalStateControlComponent(trait = trait, isConnected = isConnected)
+      }
+
+      is LaundryWasherMode -> {
+        LaundryWasherModeControlComponent(trait = trait, isConnected = isConnected)
+      }
+
+      is LaundryWasherControls -> {
+        LaundryWasherControlsComponent(trait = trait, isConnected = isConnected)
+      }
+
+      is TemperatureControl -> {
+        TemperatureControlComponent(trait = trait, isConnected = isConnected)
+      }
+
       else -> return
+    }
+  }
+}
+
+@Composable
+fun OperationalStateControlComponent(trait: OperationalState, isConnected: Boolean) {
+  val scope = rememberCoroutineScope()
+  val state = trait.operationalState
+  val phaseIndex = trait.currentPhase?.toInt()
+  val currentPhaseName = if (phaseIndex != null) trait.phaseList?.getOrNull(phaseIndex) else null
+  val countdownSeconds = trait.countdownTime?.toLong()
+
+  val hasCommands = trait.acceptedCommandList.isNotEmpty()
+  val supportsStart = !hasCommands || trait.supports(OperationalState.Command.Start)
+  val supportsPause = !hasCommands || trait.supports(OperationalState.Command.Pause)
+  val supportsResume = !hasCommands || trait.supports(OperationalState.Command.Resume)
+  val supportsStop = !hasCommands || trait.supports(OperationalState.Command.Stop)
+
+  Column(modifier = Modifier.fillMaxWidth()) {
+    Spacer(Modifier.height(8.dp))
+    Text("Operational State", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(12.dp))
+
+    Box(Modifier.fillMaxWidth()) {
+      Text("State", fontSize = 16.sp)
+      Text(
+        text = DeviceStatusFormatter.formatOperationalState(state),
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.align(Alignment.CenterEnd),
+      )
+    }
+
+    if (!currentPhaseName.isNullOrBlank()) {
+      Spacer(Modifier.height(8.dp))
+      Box(Modifier.fillMaxWidth()) {
+        Text("Phase", fontSize = 16.sp)
+        Text(
+          text = currentPhaseName,
+          fontSize = 16.sp,
+          modifier = Modifier.align(Alignment.CenterEnd),
+        )
+      }
+    }
+
+    if (countdownSeconds != null) {
+      val hours = countdownSeconds / 3600
+      val minutes = (countdownSeconds % 3600) / 60
+      val seconds = countdownSeconds % 60
+      val formattedTime =
+        when {
+          hours > 0 -> "${hours}h ${minutes}m"
+          minutes > 0 -> "${minutes}m ${seconds}s"
+          else -> "${seconds}s"
+        }
+      Spacer(Modifier.height(8.dp))
+      Box(Modifier.fillMaxWidth()) {
+        Text("Time Remaining", fontSize = 16.sp)
+        Text(
+          text = formattedTime,
+          fontSize = 16.sp,
+          modifier = Modifier.align(Alignment.CenterEnd),
+        )
+      }
+    }
+
+    Spacer(Modifier.height(12.dp))
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      if (state == OperationalStateTrait.OperationalStateEnum.Paused && supportsResume) {
+        Button(
+          onClick = {
+            scope.launch {
+              try {
+                trait.resume()
+              } catch (e: Exception) {
+                MainActivity.showWarning(scope, e, "Failed to resume operation")
+              }
+            }
+          },
+          enabled = isConnected,
+          modifier = Modifier.weight(1f),
+        ) {
+          Text("Resume")
+        }
+      } else if (supportsStart) {
+        Button(
+          onClick = {
+            scope.launch {
+              try {
+                trait.start()
+              } catch (e: Exception) {
+                MainActivity.showWarning(scope, e, "Failed to start operation")
+              }
+            }
+          },
+          enabled = isConnected && state != OperationalStateTrait.OperationalStateEnum.Running,
+          modifier = Modifier.weight(1f),
+        ) {
+          Text("Start")
+        }
+      }
+
+      if (supportsPause) {
+        OutlinedButton(
+          onClick = {
+            scope.launch {
+              try {
+                trait.pause()
+              } catch (e: Exception) {
+                MainActivity.showWarning(scope, e, "Failed to pause operation")
+              }
+            }
+          },
+          enabled = isConnected && state == OperationalStateTrait.OperationalStateEnum.Running,
+          modifier = Modifier.weight(1f),
+        ) {
+          Text("Pause")
+        }
+      }
+
+      if (supportsStop) {
+        OutlinedButton(
+          onClick = {
+            scope.launch {
+              try {
+                trait.stop()
+              } catch (e: Exception) {
+                MainActivity.showWarning(scope, e, "Failed to stop operation")
+              }
+            }
+          },
+          enabled =
+            isConnected &&
+              (state == OperationalStateTrait.OperationalStateEnum.Running ||
+                state == OperationalStateTrait.OperationalStateEnum.Paused),
+          modifier = Modifier.weight(1f),
+        ) {
+          Text("Stop")
+        }
+      }
+    }
+  }
+}
+
+@Composable
+fun LaundryWasherModeControlComponent(trait: LaundryWasherMode, isConnected: Boolean) {
+  val scope = rememberCoroutineScope()
+  val supportedModes = trait.supportedModes.orEmpty()
+  if (supportedModes.isEmpty()) return
+
+  val currentMode = trait.currentMode
+  val currentLabel = supportedModes.firstOrNull { it.mode == currentMode }?.label ?: "Unknown"
+
+  Box(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Text("Wash Cycle", fontSize = 16.sp, modifier = Modifier.align(Alignment.CenterStart))
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+      TextButton(onClick = { if (isConnected) expanded = true }, enabled = isConnected) {
+        Text(
+          text = currentLabel,
+          color =
+            if (isConnected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        )
+        Icon(
+          imageVector =
+            if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+          contentDescription = null,
+        )
+      }
+
+      DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        supportedModes.forEach { option ->
+          DropdownMenuItem(
+            text = { Text(option.label) },
+            onClick = {
+              expanded = false
+              scope.launch {
+                try {
+                  trait.changeToMode(option.mode)
+                } catch (e: Exception) {
+                  MainActivity.showWarning(scope, e, "Failed to change wash cycle")
+                }
+              }
+            },
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+fun LaundryWasherControlsComponent(trait: LaundryWasherControls, isConnected: Boolean) {
+  val scope = rememberCoroutineScope()
+  val spinSpeeds = trait.spinSpeeds.orEmpty()
+  val supportedRinses =
+    trait.supportedRinses
+      .orEmpty()
+      .filter { it != LaundryWasherControlsTrait.NumberOfRinsesEnum.UnknownValue }
+
+  if (spinSpeeds.isEmpty() && supportedRinses.isEmpty()) return
+
+  Column(modifier = Modifier.fillMaxWidth()) {
+    if (spinSpeeds.isNotEmpty()) {
+      val currentIndex = trait.spinSpeedCurrent?.toInt()
+      val currentSpinLabel =
+        if (currentIndex != null) spinSpeeds.getOrNull(currentIndex) ?: "Unknown" else "Unknown"
+
+      Box(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text("Spin Speed", fontSize = 16.sp, modifier = Modifier.align(Alignment.CenterStart))
+        var expanded by remember { mutableStateOf(false) }
+        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+          TextButton(onClick = { if (isConnected) expanded = true }, enabled = isConnected) {
+            Text(
+              text = currentSpinLabel,
+              color =
+                if (isConnected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            )
+            Icon(
+              imageVector =
+                if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+              contentDescription = null,
+            )
+          }
+
+          DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            spinSpeeds.forEachIndexed { index, label ->
+              DropdownMenuItem(
+                text = { Text(label) },
+                onClick = {
+                  expanded = false
+                  scope.launch {
+                    try {
+                      trait.update { setSpinSpeedCurrent(index.toUByte()) }
+                    } catch (e: Exception) {
+                      MainActivity.showWarning(scope, e, "Failed to set spin speed")
+                    }
+                  }
+                },
+              )
+            }
+          }
+        }
+      }
+    }
+
+    if (supportedRinses.isNotEmpty()) {
+      val currentRinses = trait.numberOfRinses
+
+      Box(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text("Rinses", fontSize = 16.sp, modifier = Modifier.align(Alignment.CenterStart))
+        var expanded by remember { mutableStateOf(false) }
+        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+          TextButton(onClick = { if (isConnected) expanded = true }, enabled = isConnected) {
+            Text(
+              text = currentRinses?.name ?: "Unknown",
+              color =
+                if (isConnected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            )
+            Icon(
+              imageVector =
+                if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+              contentDescription = null,
+            )
+          }
+
+          DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            supportedRinses.forEach { rinseOption ->
+              DropdownMenuItem(
+                text = { Text(rinseOption.name) },
+                onClick = {
+                  expanded = false
+                  scope.launch {
+                    try {
+                      trait.update { setNumberOfRinses(rinseOption) }
+                    } catch (e: Exception) {
+                      MainActivity.showWarning(scope, e, "Failed to set rinses")
+                    }
+                  }
+                },
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+fun TemperatureControlComponent(trait: TemperatureControl, isConnected: Boolean) {
+  val scope = rememberCoroutineScope()
+  val supportedLevels = trait.supportedTemperatureLevels.orEmpty()
+  val setpoint = trait.temperatureSetpoint
+
+  if (supportedLevels.isNotEmpty()) {
+    val selectedIndex = trait.selectedTemperatureLevel?.toInt()
+    val currentLabel =
+      if (selectedIndex != null) supportedLevels.getOrNull(selectedIndex) ?: "Unknown"
+      else "Unknown"
+
+    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+      Text("Water Temperature", fontSize = 16.sp, modifier = Modifier.align(Alignment.CenterStart))
+      var expanded by remember { mutableStateOf(false) }
+      Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+        TextButton(onClick = { if (isConnected) expanded = true }, enabled = isConnected) {
+          Text(
+            text = currentLabel,
+            color =
+              if (isConnected) MaterialTheme.colorScheme.primary
+              else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+          )
+          Icon(
+            imageVector =
+              if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = null,
+          )
+        }
+
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+          supportedLevels.forEachIndexed { index, label ->
+            DropdownMenuItem(
+              text = { Text(label) },
+              onClick = {
+                expanded = false
+                scope.launch {
+                  try {
+                    trait.setTemperature { targetTemperatureLevel = index.toUByte() }
+                  } catch (e: Exception) {
+                    MainActivity.showWarning(scope, e, "Failed to set temperature level")
+                  }
+                }
+              },
+            )
+          }
+        }
+      }
+    }
+  } else if (setpoint != null) {
+    val minTemp = minOf(trait.minTemperature ?: 2000.toShort(), setpoint).toFloat()
+    val maxTemp =
+      maxOf(trait.maxTemperature ?: 9000.toShort(), setpoint)
+        .toFloat()
+        .coerceAtLeast(minTemp + 100f)
+    val stepRounding = (trait.step?.toFloat() ?: 100f).coerceAtLeast(10f)
+    var tempDisplay by remember(setpoint) { mutableFloatStateOf(setpoint.toFloat()) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+      Spacer(Modifier.height(8.dp))
+      Box(Modifier.fillMaxWidth()) {
+        Text("Water Temperature", fontSize = 16.sp)
+        Text(
+          text = "%.1f°C".format(tempDisplay / 100.0),
+          fontSize = 16.sp,
+          modifier = Modifier.align(Alignment.CenterEnd),
+        )
+      }
+
+      LevelSlider(
+        value = tempDisplay,
+        low = minTemp,
+        high = maxTemp,
+        steps = 0,
+        roundingValue = stepRounding,
+        modifier = Modifier.padding(top = 8.dp),
+        onValueChange = { value ->
+          tempDisplay = value
+          true
+        },
+        onValueChangeFinished = { value ->
+          scope.launch {
+            try {
+              trait.setTemperature { targetTemperature = value.roundToInt().toShort() }
+            } catch (e: Exception) {
+              MainActivity.showWarning(scope, e, "Failed to set temperature")
+            }
+          }
+        },
+        isEnabled = isConnected,
+      )
     }
   }
 }

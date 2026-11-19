@@ -54,6 +54,9 @@ import com.google.home.matter.standard.FanControl
 import com.google.home.matter.standard.FanDevice
 import com.google.home.matter.standard.FloodlightCameraDevice
 import com.google.home.matter.standard.GenericSwitchDevice
+import com.google.home.matter.standard.LaundryWasherControls
+import com.google.home.matter.standard.LaundryWasherDevice
+import com.google.home.matter.standard.LaundryWasherMode
 import com.google.home.matter.standard.LevelControl
 import com.google.home.matter.standard.MediaInput
 import com.google.home.matter.standard.MediaPlayback
@@ -64,6 +67,7 @@ import com.google.home.matter.standard.OnOffLightDevice
 import com.google.home.matter.standard.OnOffLightSwitchDevice
 import com.google.home.matter.standard.OnOffPluginUnitDevice
 import com.google.home.matter.standard.OnOffSensorDevice
+import com.google.home.matter.standard.OperationalState
 import com.google.home.matter.standard.RoomAirConditionerDevice
 import com.google.home.matter.standard.RootNodeDevice
 import com.google.home.matter.standard.SnapshotCameraDevice
@@ -119,6 +123,7 @@ object HomeModule {
       GenericSwitchDevice,
       GoogleCameraDevice,
       GoogleDoorbellDevice,
+      LaundryWasherDevice,
       OccupancySensorDevice,
       OnOffLightDevice,
       OnOffLightSwitchDevice,
@@ -150,11 +155,14 @@ object HomeModule {
       DoorLock,
       FanControl,
       GoogleChime,
+      LaundryWasherControls,
+      LaundryWasherMode,
       LevelControl,
       MediaInput,
       MediaPlayback,
       OccupancySensing,
       OnOff,
+      OperationalState,
       PushAvStreamTransport,
       RecordingMode,
       TemperatureControl,

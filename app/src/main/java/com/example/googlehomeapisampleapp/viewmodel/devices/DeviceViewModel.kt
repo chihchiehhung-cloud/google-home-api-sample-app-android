@@ -26,6 +26,7 @@ import com.google.home.automation.UnknownDeviceType
 import com.google.home.matter.standard.DimmableLightDevice
 import com.google.home.matter.standard.DoorLockDevice
 import com.google.home.matter.standard.FanDevice
+import com.google.home.matter.standard.LaundryWasherDevice
 import com.google.home.matter.standard.OnOffLightDevice
 import com.google.home.matter.standard.RoomAirConditionerDevice
 import com.google.home.matter.standard.SpeakerDevice
@@ -144,6 +145,7 @@ class DeviceViewModel(val device: HomeDevice, private val scope: CoroutineScope)
         com.google.home.google.GoogleDoorbellDevice::class,
         com.google.home.google.GoogleCameraDevice::class,
         RoomAirConditionerDevice::class,
+        LaundryWasherDevice::class,
         WindowCoveringDevice::class,
         FanDevice::class,
         DoorLockDevice::class,

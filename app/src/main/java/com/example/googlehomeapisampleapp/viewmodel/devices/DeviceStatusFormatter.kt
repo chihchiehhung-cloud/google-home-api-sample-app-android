@@ -43,9 +43,12 @@ import com.google.home.matter.standard.OnOffLightDevice
 import com.google.home.matter.standard.OnOffLightSwitchDevice
 import com.google.home.matter.standard.OnOffPluginUnitDevice
 import com.google.home.matter.standard.OnOffSensorDevice
+import com.google.home.matter.standard.RoomAirConditionerDevice
 import com.google.home.matter.standard.SpeakerDevice
 import com.google.home.matter.standard.TemperatureMeasurement
 import com.google.home.matter.standard.TemperatureSensorDevice
+import com.google.home.matter.standard.Thermostat
+import com.google.home.matter.standard.ThermostatTrait
 import com.google.home.matter.standard.WindowCovering
 import com.google.home.matter.standard.WindowCoveringDevice
 
@@ -65,6 +68,7 @@ object DeviceStatusFormatter {
       OnOffLightSwitchDevice to OnOff,
       OnOffPluginUnitDevice to OnOff,
       OnOffSensorDevice to OnOff,
+      RoomAirConditionerDevice to Thermostat,
       SpeakerDevice to MediaPlayback,
       TemperatureSensorDevice to TemperatureMeasurement,
       WindowCoveringDevice to WindowCovering,
@@ -85,6 +89,7 @@ object DeviceStatusFormatter {
       OnOffLightSwitchDevice to "Switch",
       OnOffPluginUnitDevice to "Outlet",
       OnOffSensorDevice to "Sensor",
+      RoomAirConditionerDevice to "Air Conditioner",
       SpeakerDevice to "Speaker",
       TemperatureSensorDevice to "Temperature Sensor",
       WindowCoveringDevice to "Window Covering",
@@ -132,6 +137,16 @@ object DeviceStatusFormatter {
           }
         else -> "On"
       }
+    }
+
+    if (type.factory == RoomAirConditionerDevice) {
+      val onOffTrait = traits.filterIsInstance<OnOff>().firstOrNull()
+      val thermostatTrait = traits.filterIsInstance<Thermostat>().firstOrNull()
+
+      if (onOffTrait?.onOff == false) return "Off"
+      if (thermostatTrait != null) return getTraitStatus(thermostatTrait, type)
+      if (onOffTrait != null) return getTraitStatus(onOffTrait, type)
+      return "Unknown"
     }
 
     if (targetTrait == null) return "Unsupported" // Default for unmapped device types
@@ -216,6 +231,37 @@ object DeviceStatusFormatter {
           }
         }
 
+        is Thermostat -> {
+          val modeLabel = formatThermostatMode(trait.systemMode)
+          when (trait.systemMode) {
+            ThermostatTrait.SystemModeEnum.Off -> "Off"
+            ThermostatTrait.SystemModeEnum.Cool,
+            ThermostatTrait.SystemModeEnum.Precooling -> {
+              val cool = trait.occupiedCoolingSetpoint
+              if (cool != null) "$modeLabel · %.1f°C".format(cool / 100.0) else modeLabel
+            }
+            ThermostatTrait.SystemModeEnum.Heat,
+            ThermostatTrait.SystemModeEnum.EmergencyHeat -> {
+              val heat = trait.occupiedHeatingSetpoint
+              if (heat != null) "$modeLabel · %.1f°C".format(heat / 100.0) else modeLabel
+            }
+            ThermostatTrait.SystemModeEnum.Auto -> {
+              val heat = trait.occupiedHeatingSetpoint
+              val cool = trait.occupiedCoolingSetpoint
+              if (heat != null && cool != null) {
+                "$modeLabel · %.1f°C–%.1f°C".format(heat / 100.0, cool / 100.0)
+              } else {
+                modeLabel
+              }
+            }
+            null -> {
+              val localTemp = trait.localTemperature
+              if (localTemp != null) "%.1f°C".format(localTemp / 100.0) else "Unknown"
+            }
+            else -> modeLabel
+          }
+        }
+
         is WindowCovering -> {
           val currentPercent100ths = trait.currentPositionLiftPercent100ths ?: 0u
           val targetPercent100ths = trait.targetPositionLiftPercent100ths
@@ -234,5 +280,21 @@ object DeviceStatusFormatter {
         else -> "Unknown"
       }
     return status
+  }
+
+  /** Formats a [ThermostatTrait.SystemModeEnum] into a user-readable label. */
+  fun formatThermostatMode(mode: ThermostatTrait.SystemModeEnum?): String {
+    return when (mode) {
+      ThermostatTrait.SystemModeEnum.Off -> "Off"
+      ThermostatTrait.SystemModeEnum.Auto -> "Auto"
+      ThermostatTrait.SystemModeEnum.Cool -> "Cool"
+      ThermostatTrait.SystemModeEnum.Heat -> "Heat"
+      ThermostatTrait.SystemModeEnum.EmergencyHeat -> "Emergency Heat"
+      ThermostatTrait.SystemModeEnum.Precooling -> "Precooling"
+      ThermostatTrait.SystemModeEnum.FanOnly -> "Fan Only"
+      ThermostatTrait.SystemModeEnum.Dry -> "Dry"
+      ThermostatTrait.SystemModeEnum.Sleep -> "Sleep"
+      else -> "Unknown"
+    }
   }
 }

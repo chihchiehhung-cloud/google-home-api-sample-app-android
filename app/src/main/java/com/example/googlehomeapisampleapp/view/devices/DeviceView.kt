@@ -105,6 +105,8 @@ import com.google.home.matter.standard.OccupancySensing
 import com.google.home.matter.standard.OnOff
 import com.google.home.matter.standard.SpeakerDevice
 import com.google.home.matter.standard.TemperatureMeasurement
+import com.google.home.matter.standard.Thermostat
+import com.google.home.matter.standard.ThermostatTrait
 import com.google.home.matter.standard.WindowCovering
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -664,7 +666,243 @@ fun ControlListItem(trait: Trait, type: DeviceType) {
         }
       }
 
+      is Thermostat -> {
+        ThermostatControlComponent(trait = trait, isConnected = isConnected)
+      }
+
       else -> return
+    }
+  }
+}
+
+@Composable
+fun ThermostatControlComponent(trait: Thermostat, isConnected: Boolean) {
+  val scope = rememberCoroutineScope()
+  val systemMode = trait.systemMode
+  val localTemperature = trait.localTemperature
+  val coolingSetpoint = trait.occupiedCoolingSetpoint
+  val heatingSetpoint = trait.occupiedHeatingSetpoint
+  val deadbandCentidegrees = ((trait.minSetpointDeadBand?.toInt() ?: 20) * 10).coerceAtLeast(0)
+
+  val supportedModes =
+    remember(trait.controlSequenceOfOperation, trait.featureMap, coolingSetpoint, heatingSetpoint, systemMode) {
+      val modes = linkedSetOf(ThermostatTrait.SystemModeEnum.Off)
+      when (trait.controlSequenceOfOperation) {
+        ThermostatTrait.ControlSequenceOfOperationEnum.CoolingOnly,
+        ThermostatTrait.ControlSequenceOfOperationEnum.CoolingWithReheat -> {
+          modes.add(ThermostatTrait.SystemModeEnum.Cool)
+        }
+        ThermostatTrait.ControlSequenceOfOperationEnum.HeatingOnly,
+        ThermostatTrait.ControlSequenceOfOperationEnum.HeatingWithReheat -> {
+          modes.add(ThermostatTrait.SystemModeEnum.Heat)
+        }
+        ThermostatTrait.ControlSequenceOfOperationEnum.CoolingAndHeating,
+        ThermostatTrait.ControlSequenceOfOperationEnum.CoolingAndHeatingWithReheat -> {
+          modes.add(ThermostatTrait.SystemModeEnum.Cool)
+          modes.add(ThermostatTrait.SystemModeEnum.Heat)
+          if (trait.featureMap.autoMode) {
+            modes.add(ThermostatTrait.SystemModeEnum.Auto)
+          }
+        }
+        else -> {
+          if (trait.featureMap.cooling || coolingSetpoint != null) {
+            modes.add(ThermostatTrait.SystemModeEnum.Cool)
+          }
+          if (trait.featureMap.heating || heatingSetpoint != null) {
+            modes.add(ThermostatTrait.SystemModeEnum.Heat)
+          }
+          if (trait.featureMap.autoMode) {
+            modes.add(ThermostatTrait.SystemModeEnum.Auto)
+          }
+          if (modes.size == 1) {
+            modes.add(ThermostatTrait.SystemModeEnum.Cool)
+          }
+        }
+      }
+      if (systemMode != null && systemMode != ThermostatTrait.SystemModeEnum.UnknownValue) {
+        modes.add(systemMode)
+      }
+      modes.toList()
+    }
+
+  Column(modifier = Modifier.fillMaxWidth()) {
+    Spacer(Modifier.height(8.dp))
+    Text("Thermostat", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(12.dp))
+
+    if (localTemperature != null) {
+      Box(Modifier.fillMaxWidth()) {
+        Text("Current Temperature", fontSize = 16.sp)
+        Text(
+          text = "%.1f°C".format(localTemperature / 100.0),
+          fontSize = 16.sp,
+          fontWeight = FontWeight.Medium,
+          modifier = Modifier.align(Alignment.CenterEnd),
+        )
+      }
+      Spacer(Modifier.height(12.dp))
+    }
+
+    Box(Modifier.fillMaxWidth()) {
+      Text("Mode", fontSize = 16.sp, modifier = Modifier.align(Alignment.CenterStart))
+      var expanded by remember { mutableStateOf(false) }
+      Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+        TextButton(onClick = { if (isConnected) expanded = true }, enabled = isConnected) {
+          Text(
+            text = DeviceStatusFormatter.formatThermostatMode(systemMode),
+            color =
+              if (isConnected) MaterialTheme.colorScheme.primary
+              else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+          )
+          Icon(
+            imageVector =
+              if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = null,
+          )
+        }
+
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+          supportedModes.forEach { mode ->
+            DropdownMenuItem(
+              text = { Text(DeviceStatusFormatter.formatThermostatMode(mode)) },
+              onClick = {
+                expanded = false
+                scope.launch {
+                  try {
+                    trait.update { setSystemMode(mode) }
+                  } catch (e: Exception) {
+                    MainActivity.showWarning(scope, e, "Failed to set thermostat mode")
+                  }
+                }
+              },
+            )
+          }
+        }
+      }
+    }
+
+    val isCoolingMode =
+      systemMode == null ||
+        systemMode == ThermostatTrait.SystemModeEnum.Cool ||
+        systemMode == ThermostatTrait.SystemModeEnum.Auto ||
+        systemMode == ThermostatTrait.SystemModeEnum.Precooling
+
+    if (isCoolingMode && coolingSetpoint != null) {
+      val minCool =
+        minOf(
+            trait.minCoolSetpointLimit ?: trait.absMinCoolSetpointLimit ?: 1600.toShort(),
+            coolingSetpoint,
+          )
+          .toFloat()
+      val maxCool =
+        maxOf(
+            trait.maxCoolSetpointLimit ?: trait.absMaxCoolSetpointLimit ?: 3200.toShort(),
+            coolingSetpoint,
+          )
+          .toFloat()
+          .coerceAtLeast(minCool + 100f)
+      var coolDisplay by remember(coolingSetpoint) { mutableFloatStateOf(coolingSetpoint.toFloat()) }
+
+      Spacer(Modifier.height(16.dp))
+      Box(Modifier.fillMaxWidth()) {
+        Text("Cooling Setpoint", fontSize = 16.sp)
+        Text(
+          text = "%.1f°C".format(coolDisplay / 100.0),
+          fontSize = 16.sp,
+          modifier = Modifier.align(Alignment.CenterEnd),
+        )
+      }
+
+      LevelSlider(
+        value = coolDisplay,
+        low = minCool,
+        high = maxCool,
+        steps = 0,
+        roundingValue = 50f,
+        modifier = Modifier.padding(top = 8.dp),
+        onValueChange = { value ->
+          val valid =
+            if (systemMode == ThermostatTrait.SystemModeEnum.Auto && heatingSetpoint != null) {
+              value >= heatingSetpoint + deadbandCentidegrees
+            } else {
+              true
+            }
+          if (valid) coolDisplay = value
+          valid
+        },
+        onValueChangeFinished = { value ->
+          scope.launch {
+            try {
+              trait.update { setOccupiedCoolingSetpoint(value.roundToInt().toShort()) }
+            } catch (e: Exception) {
+              MainActivity.showWarning(scope, e, "Failed to set cooling setpoint")
+            }
+          }
+        },
+        isEnabled = isConnected,
+      )
+    }
+
+    val isHeatingMode =
+      systemMode == null ||
+        systemMode == ThermostatTrait.SystemModeEnum.Heat ||
+        systemMode == ThermostatTrait.SystemModeEnum.Auto ||
+        systemMode == ThermostatTrait.SystemModeEnum.EmergencyHeat
+
+    if (isHeatingMode && heatingSetpoint != null) {
+      val minHeat =
+        minOf(
+            trait.minHeatSetpointLimit ?: trait.absMinHeatSetpointLimit ?: 700.toShort(),
+            heatingSetpoint,
+          )
+          .toFloat()
+      val maxHeat =
+        maxOf(
+            trait.maxHeatSetpointLimit ?: trait.absMaxHeatSetpointLimit ?: 3000.toShort(),
+            heatingSetpoint,
+          )
+          .toFloat()
+          .coerceAtLeast(minHeat + 100f)
+      var heatDisplay by remember(heatingSetpoint) { mutableFloatStateOf(heatingSetpoint.toFloat()) }
+
+      Spacer(Modifier.height(16.dp))
+      Box(Modifier.fillMaxWidth()) {
+        Text("Heating Setpoint", fontSize = 16.sp)
+        Text(
+          text = "%.1f°C".format(heatDisplay / 100.0),
+          fontSize = 16.sp,
+          modifier = Modifier.align(Alignment.CenterEnd),
+        )
+      }
+
+      LevelSlider(
+        value = heatDisplay,
+        low = minHeat,
+        high = maxHeat,
+        steps = 0,
+        roundingValue = 50f,
+        modifier = Modifier.padding(top = 8.dp),
+        onValueChange = { value ->
+          val valid =
+            if (systemMode == ThermostatTrait.SystemModeEnum.Auto && coolingSetpoint != null) {
+              value <= coolingSetpoint - deadbandCentidegrees
+            } else {
+              true
+            }
+          if (valid) heatDisplay = value
+          valid
+        },
+        onValueChangeFinished = { value ->
+          scope.launch {
+            try {
+              trait.update { setOccupiedHeatingSetpoint(value.roundToInt().toShort()) }
+            } catch (e: Exception) {
+              MainActivity.showWarning(scope, e, "Failed to set heating setpoint")
+            }
+          }
+        },
+        isEnabled = isConnected,
+      )
     }
   }
 }

@@ -27,6 +27,7 @@ import com.google.home.matter.standard.DimmableLightDevice
 import com.google.home.matter.standard.DoorLockDevice
 import com.google.home.matter.standard.FanDevice
 import com.google.home.matter.standard.OnOffLightDevice
+import com.google.home.matter.standard.RoomAirConditionerDevice
 import com.google.home.matter.standard.SpeakerDevice
 import com.google.home.matter.standard.TemperatureSensorDevice
 import com.google.home.matter.standard.WindowCoveringDevice
@@ -142,6 +143,7 @@ class DeviceViewModel(val device: HomeDevice, private val scope: CoroutineScope)
       listOf(
         com.google.home.google.GoogleDoorbellDevice::class,
         com.google.home.google.GoogleCameraDevice::class,
+        RoomAirConditionerDevice::class,
         WindowCoveringDevice::class,
         FanDevice::class,
         DoorLockDevice::class,

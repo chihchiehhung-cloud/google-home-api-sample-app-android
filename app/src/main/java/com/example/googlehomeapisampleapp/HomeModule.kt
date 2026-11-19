@@ -64,12 +64,14 @@ import com.google.home.matter.standard.OnOffLightDevice
 import com.google.home.matter.standard.OnOffLightSwitchDevice
 import com.google.home.matter.standard.OnOffPluginUnitDevice
 import com.google.home.matter.standard.OnOffSensorDevice
+import com.google.home.matter.standard.RoomAirConditionerDevice
 import com.google.home.matter.standard.RootNodeDevice
 import com.google.home.matter.standard.SnapshotCameraDevice
 import com.google.home.matter.standard.SpeakerDevice
 import com.google.home.matter.standard.TemperatureControl
 import com.google.home.matter.standard.TemperatureMeasurement
 import com.google.home.matter.standard.TemperatureSensorDevice
+import com.google.home.matter.standard.Thermostat
 import com.google.home.matter.standard.VideoDoorbellDevice
 import com.google.home.matter.standard.WindowCovering
 import com.google.home.matter.standard.WindowCoveringDevice
@@ -122,6 +124,7 @@ object HomeModule {
       OnOffLightSwitchDevice,
       OnOffPluginUnitDevice,
       OnOffSensorDevice,
+      RoomAirConditionerDevice,
       RootNodeDevice,
       SnapshotCameraDevice,
       SpeakerDevice,
@@ -156,6 +159,7 @@ object HomeModule {
       RecordingMode,
       TemperatureControl,
       TemperatureMeasurement,
+      Thermostat,
       WebRtcLiveView,
       WindowCovering,
       ZoneManagement,

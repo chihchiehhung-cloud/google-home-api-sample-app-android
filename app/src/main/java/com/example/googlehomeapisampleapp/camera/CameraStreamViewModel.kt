@@ -86,6 +86,7 @@ open class CameraStreamViewModel @Inject internal constructor(
   private val doorbellChimeControllerFactory: DoorbellChimeControllerFactory,
   private val recordingModeControllerFactory: RecordingModeControllerFactory,
   private val activityZoneControllerFactory: ActivityZoneControllerFactory,
+  private val videoAnalysisControllerFactory: VideoAnalysisControllerFactory,
   private val cameraTimelinePresenter: CameraTimelinePresenter,
 ) : ViewModel() {
   private var activeJobs = mutableListOf<Job>()
@@ -266,6 +267,14 @@ open class CameraStreamViewModel @Inject internal constructor(
       }
     }
   }
+
+  // Video Analysis (Gemini AI Features) Controllers state flow
+  private val _videoAnalysisControllers = MutableStateFlow<List<VideoAnalysisController>>(emptyList())
+  val videoAnalysisControllers: StateFlow<List<VideoAnalysisController>> = _videoAnalysisControllers
+
+  // Tracks in-progress state of asynchronous toggle operations for UI progress indicators
+  private val _isToggleAiFeaturesInProgress = MutableStateFlow(false)
+  val isToggleAiFeaturesInProgress: StateFlow<Boolean> = _isToggleAiFeaturesInProgress
 
   // --- UI State Flows ---
   @OptIn(ExperimentalCoroutinesApi::class)
@@ -521,6 +530,31 @@ open class CameraStreamViewModel @Inject internal constructor(
     }
   }
 
+  /**
+   * Toggles Gemini AI feature analysis on or off for a specific controller/endpoint.
+   *
+   * @param controller The target VideoAnalysisController endpoint.
+   * @param enabled Desired enablement state for AI features.
+   */
+  fun onSetAiFeaturesEnabled(controller: VideoAnalysisController, enabled: Boolean) {
+    viewModelScope.launch {
+      _isToggleAiFeaturesInProgress.value = true
+      try {
+        val success = controller.setAiFeaturesEnabled(enabled)
+        if (!success) {
+          Log.w(TAG, "Failed to toggle AI features enablement to $enabled for ${controller.label}")
+          _uiMessage.emit("Failed to toggle ${controller.label}")
+        }
+      } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Log.e(TAG, "Exception toggling AI features enablement for ${controller.label}", e)
+        _uiMessage.emit("Error toggling ${controller.label}: ${e.localizedMessage ?: "Unknown error"}")
+      } finally {
+        _isToggleAiFeaturesInProgress.value = false
+      }
+    }
+  }
+
   @OptIn(ExperimentalCoroutinesApi::class)
   fun setDevice(device: HomeDevice) {
     val currentDevice = if (deviceDeferred.isCompleted) deviceDeferred.getCompleted() else null
@@ -576,6 +610,7 @@ open class CameraStreamViewModel @Inject internal constructor(
     _cameraAvStreamManagementController.value = cameraAvStreamManagementControllerFactory.create(device)
     _recordingModeController.value = recordingModeControllerFactory.create(device)
     _activityZoneController.value = activityZoneControllerFactory.create(device)
+    _videoAnalysisControllers.value = videoAnalysisControllerFactory.createAll(device)
 
     val player = liveStreamPlayerFactory.createPlayerFromDevice(device, viewModelScope, micGranted)
     _liveStreamPlayer.value = player

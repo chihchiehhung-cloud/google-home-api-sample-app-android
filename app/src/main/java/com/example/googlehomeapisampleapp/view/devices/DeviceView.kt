@@ -267,6 +267,10 @@ fun DeviceView(homeAppVM: HomeAppViewModel) {
               val snapshotUrl by cameraVm.snapshotUrl.collectAsStateWithLifecycle()
               val isFetchingLiveSnapshot by cameraVm.isFetchingLiveSnapshot.collectAsStateWithLifecycle()
 
+              // Video Analysis (Gemini AI Features)
+              val videoAnalysisControllers by cameraVm.videoAnalysisControllers.collectAsStateWithLifecycle()
+              val isToggleAiFeaturesInProgress by cameraVm.isToggleAiFeaturesInProgress.collectAsStateWithLifecycle()
+
               // Floodlight (light facet on camera)
               val deviceTraits by vm.traits.collectAsStateWithLifecycle()
               val floodlightOnOff = deviceTraits.filterIsInstance<OnOff>().firstOrNull()
@@ -290,6 +294,8 @@ fun DeviceView(homeAppVM: HomeAppViewModel) {
                   cameraTimelineUiState = cameraTimelineUiState,
                   recordingModeOptions = recordingModeOptions,
                   selectedRecordingModeIndex = selectedRecordingModeIndex,
+                  videoAnalysisControllers = videoAnalysisControllers,
+                  isToggleAiFeaturesInProgress = isToggleAiFeaturesInProgress,
                 ),
                 activityZoneState = ActivityZoneStreamState(
                   activityZones = activityZones,
@@ -301,6 +307,7 @@ fun DeviceView(homeAppVM: HomeAppViewModel) {
                 ),
                 actions = CameraStreamActions(
                   onSetRecordingMode = { index -> cameraVm.setRecordingMode(index) },
+                  onSetAiFeaturesEnabled = cameraVm::onSetAiFeaturesEnabled,
                   onRefreshLiveSnapshot = { cameraVm.refreshLiveSnapshot() },
                   onAddActivityZone = { cameraVm.addActivityZone() },
                   onDeleteActivityZone = { zoneId -> cameraVm.deleteActivityZone(zoneId) },

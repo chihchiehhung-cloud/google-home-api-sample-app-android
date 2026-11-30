@@ -24,6 +24,7 @@ import com.google.home.HomeClient
 import com.google.home.HomeConfig
 import com.google.home.Trait
 import com.google.home.TraitFactory
+import com.google.home.google.AvStreamAnalysis
 import com.google.home.google.CameraAvStreamManagement
 import com.google.home.google.CameraHistory
 import com.google.home.google.CameraSnapshot
@@ -144,6 +145,7 @@ object HomeModule {
   fun provideSupportedTraits(): @JvmSuppressWildcards List<TraitFactory<out Trait>> =
     listOf(
       AudioOutput,
+      AvStreamAnalysis,
       BasicInformation,
       BooleanState,
       CameraAvStreamManagement,

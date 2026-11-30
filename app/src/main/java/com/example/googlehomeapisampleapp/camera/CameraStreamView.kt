@@ -115,6 +115,8 @@ data class CameraStreamOptionsState(
   val cameraTimelineUiState: CameraTimelineUiState? = null,
   val recordingModeOptions: List<RecordingModeOption> = emptyList(),
   val selectedRecordingModeIndex: Int? = null,
+  val videoAnalysisControllers: List<VideoAnalysisController> = emptyList(),
+  val isToggleAiFeaturesInProgress: Boolean = false,
 )
 
 /**
@@ -134,6 +136,7 @@ data class ActivityZoneStreamState(
  */
 data class CameraStreamActions(
   val onSetRecordingMode: (Int) -> Unit = {},
+  val onSetAiFeaturesEnabled: (VideoAnalysisController, Boolean) -> Unit = { _, _ -> },
   val onRefreshLiveSnapshot: () -> Unit = {},
   val onAddActivityZone: () -> Unit = {},
   val onDeleteActivityZone: (Int) -> Unit = {},
@@ -446,6 +449,66 @@ fun CameraStreamView(
             )
           }
         )
+
+        // --- GEMINI AI FEATURES ---
+        if (optionsState.videoAnalysisControllers.isNotEmpty()) {
+          HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+          Text(
+            stringResource(R.string.ai_perception_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+          )
+
+          optionsState.videoAnalysisControllers.forEach { controller ->
+            val isAiFeaturesSupported by controller.isAiFeaturesSupported.collectAsState(false)
+            val isAiFeaturesEnabled by controller.isAiFeaturesEnabled.collectAsState(false)
+            val isToggleInteractive = isAiFeaturesSupported && !optionsState.isToggleAiFeaturesInProgress
+
+            ListItem(
+              headlineContent = {
+                Text(
+                  controller.label,
+                  color = if (isAiFeaturesSupported) Color.Unspecified else MaterialTheme.colorScheme.outline
+                )
+              },
+              supportingContent = {
+                Text(
+                  if (isAiFeaturesSupported) {
+                    if (isAiFeaturesEnabled) {
+                      stringResource(R.string.ai_features_active_description)
+                    } else {
+                      stringResource(R.string.ai_features_disabled_description)
+                    }
+                  } else {
+                    stringResource(R.string.ai_features_unsupported_description)
+                  }
+                )
+              },
+              trailingContent = {
+                Switch(
+                  checked = isAiFeaturesEnabled,
+                  onCheckedChange = null,
+                  enabled = isToggleInteractive,
+                  thumbContent = if (optionsState.isToggleAiFeaturesInProgress) {
+                    {
+                      CircularProgressIndicator(
+                        modifier = Modifier.size(SwitchDefaults.IconSize),
+                        strokeWidth = 2.dp
+                      )
+                    }
+                  } else null
+                )
+              },
+              modifier = Modifier.toggleable(
+                value = isAiFeaturesEnabled,
+                enabled = isToggleInteractive,
+                role = Role.Switch,
+                onValueChange = { enabled -> actions.onSetAiFeaturesEnabled(controller, enabled) }
+              )
+            )
+          }
+        }
 
         // --- DOORBELL CHIME ---
         if (optionsState.isDoorbell) {

@@ -374,7 +374,9 @@ private fun getEventMetadata(model: HistoryUiDataModel): HistoryEventMetadata {
                 HistoryUiEventType.Animal -> "Animal" to Icons.Outlined.Pets
                 HistoryUiEventType.Unknown -> "Camera Event" to Icons.Outlined.Videocam
             }
-            HistoryEventMetadata(defaultTitle, icon)
+            // Prioritize AI shortCaption over generic event type label
+            val title = model.shortCaption?.takeIf { it.isNotBlank() } ?: defaultTitle
+            HistoryEventMetadata(title, icon)
         }
         is HistoryUiDataModel.DoorLockEvent -> {
             val icon = if (model.isUnlock) Icons.Outlined.LockOpen else Icons.Outlined.Lock

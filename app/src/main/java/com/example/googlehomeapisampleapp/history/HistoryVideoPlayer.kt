@@ -465,7 +465,7 @@ fun HistoryVideoPlayerScreen(
                 )
                 Column(modifier = Modifier.padding(start = 12.dp)) {
                     Text(
-                        text = event.eventType.name,
+                        text = event.shortCaption?.takeIf { it.isNotBlank() } ?: event.eventType.name,
                         color = Color.White,
                         style = MaterialTheme.typography.titleMedium,
                     )
@@ -482,6 +482,18 @@ fun HistoryVideoPlayerScreen(
                 mediaUrl = event.mediaUrl,
                 modifier = Modifier.weight(1f),
             )
+
+            event.longCaption?.takeIf { it.isNotBlank() }?.let { caption ->
+                Text(
+                    text = caption,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF1A1A1A))
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
         }
     }
 }

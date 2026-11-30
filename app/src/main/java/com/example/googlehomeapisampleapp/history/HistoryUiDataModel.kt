@@ -74,6 +74,8 @@ sealed interface HistoryUiDataModel : HistoryEventUi {
         val eventType: HistoryUiEventType,
         val mediaUrl: MediaUrl,
         val deviceId: String,
+        val shortCaption: String? = null,
+        val longCaption: String? = null,
     ) : HistoryUiDataModel
 
     data class DoorLockEvent(
@@ -300,6 +302,8 @@ private fun handleCameraEvent(item: HistoryItem, event: CameraHistory.HistoryIte
     val eventTypes = event.eventTracks?.flatMap { it.eventTypes }?.toSet()
     val detected = EVENT_TYPE_PRIORITY.firstOrNull { eventTypes?.contains(it) == true }
         ?: CameraHistoryTrait.EventType.Unknown
+    val shortCaption = event.captions?.find { it.captionType == CameraHistoryTrait.CaptionType.Short }?.captionText
+    val longCaption = event.captions?.find { it.captionType == CameraHistoryTrait.CaptionType.Long }?.captionText
 
     return HistoryUiDataModel.CameraEvent(
         eventId = item.id.id,
@@ -308,6 +312,8 @@ private fun handleCameraEvent(item: HistoryItem, event: CameraHistory.HistoryIte
         eventType = HistoryUiEventType.fromEventType(detected),
         mediaUrl = MediaUrl.fromCameraHistoryMediaUrl(event.mediaUrl),
         deviceId = item.entityId.id,
+        shortCaption = shortCaption,
+        longCaption = longCaption,
     )
 }
 
